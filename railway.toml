@@ -1,0 +1,10 @@
+[build]
+# Railway runs this to build everything
+buildCommand = "npm install && npm run build"
+
+[deploy]
+# After build, run migrations then start the server
+startCommand = "npm run migrate:deploy --workspace=server && npm run start"
+healthcheckPath = "/health"
+healthcheckTimeout = 60
+restartPolicyType = "on_failure"

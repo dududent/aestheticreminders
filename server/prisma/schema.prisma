@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = env("DATABASE_PROVIDER") // "sqlite" locally, "postgresql" in production
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int         @id @default(autoincrement())
+  username     String      @unique
+  passwordHash String
+  role         String      // DOCTOR | SECRETARY | ADMIN
+  displayName  String
+  createdAt    DateTime    @default(now())
+  treatments   Treatment[]
+  auditLogs    AuditLog[]
+}
+
+model Patient {
+  id           Int           @id @default(autoincrement())
+  firstName    String
+  lastName     String
+  nationalId   String?       @unique
+  gender       String?       // MALE | FEMALE | OTHER
+  phone        String
+  birthDate    DateTime?
+  notes        String?
+  createdAt    DateTime      @default(now())
+  treatments   Treatment[]
+  recalls      Recall[]
+  appointments Appointment[]
+}
+
+model TreatmentType {
+  id                  Int          @id @default(autoincrement())
+  name                String       @unique
+  defaultRecallMonths Int?
+  recallMode          String       @default("AUTO") // AUTO | MANUAL | NONE
+  treatments          Treatment[]
+}
+
+model Treatment {
+  id              Int           @id @default(autoincrement())
+  patientId       Int
+  treatmentTypeId Int
+  doctorId        Int
+  treatmentDate   DateTime
+  price           Float?
+  notes           String?
+  recallMonths    Int?
+  recallMode      String?       // AUTO | MANUAL | NONE — overrides TreatmentType if set
+  createdAt       DateTime      @default(now())
+  patient         Patient       @relation(fields: [patientId], references: [id])
+  treatmentType   TreatmentType @relation(fields: [treatmentTypeId], references: [id])
+  doctor          User          @relation(fields: [doctorId], references: [id])
+  recall          Recall?
+  appointments    Appointment[]
+}
+
+model Recall {
+  id            Int      @id @default(autoincrement())
+  patientId     Int
+  treatmentId   Int      @unique
+  dueDate       DateTime
+  status        String   @default("PENDING") // PENDING | CONTACTED | SCHEDULED | COMPLETED | IGNORED | CANCELLED
+  notes         String?
+  contactedDate DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  patient       Patient  @relation(fields: [patientId], references: [id])
+  treatment     Treatment @relation(fields: [treatmentId], references: [id])
+}
+
+model Appointment {
+  id          Int       @id @default(autoincrement())
+  patientId   Int
+  treatmentId Int?
+  date        DateTime
+  status      String    @default("SCHEDULED") // SCHEDULED | COMPLETED | CANCELLED | NO_SHOW | RESCHEDULED
+  notes       String?
+  createdAt   DateTime  @default(now())
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  treatment   Treatment? @relation(fields: [treatmentId], references: [id])
+
+  @@index([patientId, date, status])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  action    String
+  tableName String
+  recordId  Int?
+  payload   String?
+  timestamp DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
